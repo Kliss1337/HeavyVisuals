@@ -1,4 +1,5 @@
 import os
+import json
 import threading
 import subprocess
 import requests
@@ -14,29 +15,60 @@ class HeavyVisualsLauncher(ctk.CTk):
         super().__init__()
 
         self.title("HeavyVisuals")
-        self.geometry("950x600")
+        self.geometry("980x620")
         self.resizable(False, False)
 
         self.mc_dir = os.path.join(os.path.expanduser("~"), ".heavyvisuals")
+        self.config_path = os.path.join(self.mc_dir, "config.json")
         os.makedirs(os.path.join(self.mc_dir, "mods"), exist_ok=True)
         os.makedirs(os.path.join(self.mc_dir, "resourcepacks"), exist_ok=True)
+        os.makedirs(os.path.join(self.mc_dir, "shaderpacks"), exist_ok=True)
 
-        self.username_var = ctk.StringVar(value="Player")
-        self.ram_var = ctk.IntVar(value=4)
-        self.version_var = ctk.StringVar(value="1.20.4")
-        self.theme_var = ctk.StringVar(value="Dark")
-        self.accent_var = ctk.StringVar(value="Фиолетовый")
+        self.config = self.load_config()
+
+        self.username_var = ctk.StringVar(value=self.config.get("username", "Player"))
+        self.ram_var = ctk.IntVar(value=self.config.get("ram", 4))
+        self.version_var = ctk.StringVar(value=self.config.get("version", "1.20.4"))
+        self.loader_var = ctk.StringVar(value=self.config.get("loader", "Fabric"))
+        self.theme_var = ctk.StringVar(value=self.config.get("theme", "Dark"))
+        self.accent_var = ctk.StringVar(value=self.config.get("accent", "Фиолетовый"))
         self.search_type_var = ctk.StringVar(value="mod")
 
         self.accents = {
             "Фиолетовый": ("#7B2CBF", "#5A189A"),
             "Изумрудный": ("#2D6A4F", "#1B4332"),
             "Огненный": ("#D90429", "#8D0801"),
-            "Неоновый синий": ("#0077B6", "#023E8A")
+            "Неоновый синий": ("#0077B6", "#023E8A"),
+            "Золотой": ("#D97706", "#B45309")
         }
 
+        ctk.set_appearance_mode(self.theme_var.get())
         self.setup_ui()
         self.load_versions()
+
+    def load_config(self):
+        if os.path.exists(self.config_path):
+            try:
+                with open(self.config_path, "r", encoding="utf-8") as f:
+                    return json.load(f)
+            except Exception:
+                pass
+        return {}
+
+    def save_config(self):
+        data = {
+            "username": self.username_var.get().strip() or "Player",
+            "ram": self.ram_var.get(),
+            "version": self.version_var.get(),
+            "loader": self.loader_var.get(),
+            "theme": self.theme_var.get(),
+            "accent": self.accent_var.get()
+        }
+        try:
+            with open(self.config_path, "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False, indent=2)
+        except Exception:
+            pass
 
     def setup_ui(self):
         self.grid_columnconfigure(1, weight=1)
@@ -44,7 +76,7 @@ class HeavyVisualsLauncher(ctk.CTk):
 
         self.sidebar = ctk.CTkFrame(self, width=220, corner_radius=0)
         self.sidebar.grid(row=0, column=0, sticky="nsew")
-        self.sidebar.grid_rowconfigure(5, weight=1)
+        self.sidebar.grid_rowconfigure(6, weight=1)
 
         self.logo_label = ctk.CTkLabel(
             self.sidebar, text="HeavyVisuals",
@@ -52,58 +84,144 @@ class HeavyVisualsLauncher(ctk.CTk):
         )
         self.logo_label.grid(row=0, column=0, padx=20, pady=(25, 30))
 
-        self.btn_play_tab = self.create_nav_btn("Играть", 1, lambda: self.select_frame("play"))
-        self.btn_modrinth_tab = self.create_nav_btn("Modrinth", 2, lambda: self.select_frame("modrinth"))
-        self.btn_settings_tab = self.create_nav_btn("Настройки", 3, lambda: self.select_frame("settings"))
+        self.create_nav_btn("Играть", 1, lambda: self.select_frame("play"))
+        self.create_nav_btn("Heavy Мастерская", 2, lambda: self.select_frame("workshop"))
+        self.create_nav_btn("Modrinth", 3, lambda: self.select_frame("modrinth"))
+        self.create_nav_btn("Установлено", 4, lambda: self.select_frame("installed"))
+        self.create_nav_btn("Настройки", 5, lambda: self.select_frame("settings"))
 
-        self.status_label = ctk.CTkLabel(self.sidebar, text="Готов к запуску", text_color="gray", wraplength=180)
-        self.status_label.grid(row=6, column=0, padx=15, pady=20)
+        self.status_label = ctk.CTkLabel(
+            self.sidebar, text="Готов к запуску",
+            text_color="gray", wraplength=180
+        )
+        self.status_label.grid(row=7, column=0, padx=15, pady=20)
 
+        # Вкладка: Играть
         self.play_frame = ctk.CTkFrame(self, corner_radius=15)
-        ctk.CTkLabel(self.play_frame, text="Добро пожаловать в HeavyVisuals", font=ctk.CTkFont(size=28, weight="bold")).pack(pady=(60, 10))
-        ctk.CTkLabel(self.play_frame, text="Выберите версию и нажмите кнопку запуска", text_color="gray").pack(pady=(0, 40))
+        ctk.CTkLabel(
+            self.play_frame, text="Добро пожаловать в HeavyVisuals",
+            font=ctk.CTkFont(size=28, weight="bold")
+        ).pack(pady=(50, 10))
+        ctk.CTkLabel(
+            self.play_frame,
+            text="Настройте профиль, выберите ядро и запускайте игру",
+            text_color="gray"
+        ).pack(pady=(0, 30))
 
         ctk.CTkLabel(self.play_frame, text="Никнейм игрока:").pack()
-        self.nick_entry = ctk.CTkEntry(self.play_frame, textvariable=self.username_var, width=260, height=38, justify="center")
-        self.nick_entry.pack(pady=(5, 20))
+        self.nick_entry = ctk.CTkEntry(
+            self.play_frame, textvariable=self.username_var,
+            width=280, height=38, justify="center"
+        )
+        self.nick_entry.pack(pady=(5, 15))
 
-        ctk.CTkLabel(self.play_frame, text="Версия Minecraft:").pack()
-        self.version_menu = ctk.CTkOptionMenu(self.play_frame, variable=self.version_var, values=["Загрузка..."], width=260, height=38)
-        self.version_menu.pack(pady=(5, 30))
+        row_ver = ctk.CTkFrame(self.play_frame, fg_color="transparent")
+        row_ver.pack(pady=(5, 25))
 
-        self.progress_bar = ctk.CTkProgressBar(self.play_frame, width=350)
+        col1 = ctk.CTkFrame(row_ver, fg_color="transparent")
+        col1.pack(side="left", padx=10)
+        ctk.CTkLabel(col1, text="Версия Minecraft:").pack()
+        self.version_menu = ctk.CTkOptionMenu(
+            col1, variable=self.version_var,
+            values=["Загрузка..."], width=150, height=38
+        )
+        self.version_menu.pack(pady=5)
+
+        col2 = ctk.CTkFrame(row_ver, fg_color="transparent")
+        col2.pack(side="left", padx=10)
+        ctk.CTkLabel(col2, text="Ядро (Загрузчик):").pack()
+        self.loader_menu = ctk.CTkOptionMenu(
+            col2, variable=self.loader_var,
+            values=["Fabric", "Vanilla"], width=150, height=38
+        )
+        self.loader_menu.pack(pady=5)
+
+        self.progress_bar = ctk.CTkProgressBar(self.play_frame, width=360)
         self.progress_bar.set(0)
         self.progress_bar.pack(pady=10)
 
         self.launch_btn = ctk.CTkButton(
-            self.play_frame, text="ЗАПУСТИТЬ ИГРУ", width=260, height=50,
-            font=ctk.CTkFont(size=16, weight="bold"), command=self.start_game_thread
+            self.play_frame, text="ЗАПУСТИТЬ ИГРУ", width=280, height=50,
+            font=ctk.CTkFont(size=16, weight="bold"),
+            command=self.start_game_thread
         )
-        self.launch_btn.pack(pady=20)
+        self.launch_btn.pack(pady=(15, 10))
 
+        self.starter_btn = ctk.CTkButton(
+            self.play_frame, text="Установить Visual-пак (Sodium + Iris + API)",
+            width=280, height=34, fg_color="transparent", border_width=1,
+            command=self.install_starter_pack
+        )
+        self.starter_btn.pack(pady=5)
+
+        # Вкладка: Heavy Мастерская
+        self.workshop_frame = ctk.CTkFrame(self, corner_radius=15)
+        ctk.CTkLabel(
+            self.workshop_frame, text="Heavy Мастерская — Готовые визуалы",
+            font=ctk.CTkFont(size=22, weight="bold")
+        ).pack(pady=(20, 5))
+        ctk.CTkLabel(
+            self.workshop_frame,
+            text="Рекомендуемые моды, шейдеры и ресурспаки под вашу версию",
+            text_color="gray"
+        ).pack(pady=(0, 15))
+
+        self.workshop_scroll = ctk.CTkScrollableFrame(self.workshop_frame, width=680, height=480)
+        self.workshop_scroll.pack(padx=20, pady=(0, 15), fill="both", expand=True)
+        self.populate_workshop()
+
+        # Вкладка: Modrinth
         self.modrinth_frame = ctk.CTkFrame(self, corner_radius=15)
         top_bar = ctk.CTkFrame(self.modrinth_frame, fg_color="transparent")
         top_bar.pack(fill="x", padx=20, pady=15)
 
-        self.search_entry = ctk.CTkEntry(top_bar, placeholder_text="Поиск на Modrinth (Sodium, Complementary)...", width=360, height=36)
+        self.search_entry = ctk.CTkEntry(
+            top_bar, placeholder_text="Поиск на Modrinth...",
+            width=310, height=36
+        )
         self.search_entry.pack(side="left", padx=(0, 10))
         self.search_entry.bind("<Return>", lambda e: self.search_modrinth())
 
         self.type_selector = ctk.CTkSegmentedButton(
-            top_bar, values=["Моды", "Ресурспаки"],
+            top_bar, values=["Моды", "Ресурспаки", "Шейдеры"],
             command=self.on_type_change
         )
         self.type_selector.set("Моды")
         self.type_selector.pack(side="left", padx=(0, 10))
 
-        self.search_btn = ctk.CTkButton(top_bar, text="Найти", width=90, height=36, command=self.search_modrinth)
+        self.search_btn = ctk.CTkButton(
+            top_bar, text="Найти", width=80, height=36,
+            command=self.search_modrinth
+        )
         self.search_btn.pack(side="left")
 
-        self.results_scroll = ctk.CTkScrollableFrame(self.modrinth_frame, width=660, height=480)
+        self.results_scroll = ctk.CTkScrollableFrame(self.modrinth_frame, width=680, height=480)
         self.results_scroll.pack(padx=20, pady=(0, 15), fill="both", expand=True)
 
+        # Вкладка: Установлено
+        self.installed_frame = ctk.CTkFrame(self, corner_radius=15)
+        inst_top = ctk.CTkFrame(self.installed_frame, fg_color="transparent")
+        inst_top.pack(fill="x", padx=20, pady=15)
+
+        ctk.CTkLabel(
+            inst_top, text="Установленные файлы",
+            font=ctk.CTkFont(size=22, weight="bold")
+        ).pack(side="left")
+
+        ctk.CTkButton(
+            inst_top, text="Обновить список", width=130,
+            command=self.refresh_installed
+        ).pack(side="right")
+
+        self.installed_scroll = ctk.CTkScrollableFrame(self.installed_frame, width=680, height=480)
+        self.installed_scroll.pack(padx=20, pady=(0, 15), fill="both", expand=True)
+
+        # Вкладка: Настройки
         self.settings_frame = ctk.CTkFrame(self, corner_radius=15)
-        ctk.CTkLabel(self.settings_frame, text="Настройки HeavyVisuals", font=ctk.CTkFont(size=24, weight="bold")).pack(pady=(30, 20))
+        ctk.CTkLabel(
+            self.settings_frame, text="Настройки HeavyVisuals",
+            font=ctk.CTkFont(size=24, weight="bold")
+        ).pack(pady=(30, 20))
 
         ctk.CTkLabel(self.settings_frame, text="Режим темы (Светлая / Темная):").pack(pady=(10, 5))
         ctk.CTkSegmentedButton(
@@ -121,109 +239,10 @@ class HeavyVisualsLauncher(ctk.CTk):
         self.ram_label.pack(pady=(10, 5))
         ctk.CTkSlider(
             self.settings_frame, from_=2, to=16, number_of_steps=14,
-            variable=self.ram_var, command=lambda v: self.ram_label.configure(text=f"Выделено ОЗУ: {int(v)} ГБ"), width=260
+            variable=self.ram_var,
+            command=lambda v: self.ram_label.configure(text=f"Выделено ОЗУ: {int(v)} ГБ"),
+            width=260
         ).pack(pady=(0, 20))
 
         ctk.CTkButton(
             self.settings_frame, text="Открыть папку игры (.heavyvisuals)",
-            command=lambda: os.startfile(self.mc_dir) if os.name == 'nt' else subprocess.Popen(['xdg-open', self.mc_dir])
-        ).pack(pady=20)
-
-        self.change_accent("Фиолетовый")
-        self.select_frame("play")
-        self.search_modrinth()
-
-    def create_nav_btn(self, text, row, command):
-        btn = ctk.CTkButton(
-            self.sidebar, text=text, height=40, corner_radius=8,
-            fg_color="transparent", text_color=("gray10", "gray90"),
-            anchor="w", font=ctk.CTkFont(size=15), command=command
-        )
-        btn.grid(row=row, column=0, padx=15, pady=5, sticky="ew")
-        return btn
-
-    def select_frame(self, name):
-        self.play_frame.grid_forget()
-        self.modrinth_frame.grid_forget()
-        self.settings_frame.grid_forget()
-
-        if name == "play":
-            self.play_frame.grid(row=0, column=1, padx=20, pady=20, sticky="nsew")
-        elif name == "modrinth":
-            self.modrinth_frame.grid(row=0, column=1, padx=20, pady=20, sticky="nsew")
-        elif name == "settings":
-            self.settings_frame.grid(row=0, column=1, padx=20, pady=20, sticky="nsew")
-
-    def change_theme(self, new_theme):
-        ctk.set_appearance_mode(new_theme)
-
-    def change_accent(self, accent_name):
-        fg, hover = self.accents[accent_name]
-        self.launch_btn.configure(fg_color=fg, hover_color=hover)
-        self.search_btn.configure(fg_color=fg, hover_color=hover)
-        self.progress_bar.configure(progress_color=fg)
-        self.version_menu.configure(fg_color=fg, button_color=hover)
-
-    def load_versions(self):
-        def task():
-            try:
-                versions = mclib.utils.get_version_list()
-                releases = [v["id"] for v in versions if v["type"] == "release"][:25]
-                self.version_menu.configure(values=releases)
-                if releases:
-                    self.version_var.set(releases[0])
-            except Exception as e:
-                self.status_label.configure(text=f"Ошибка версий: {e}")
-        threading.Thread(target=task, daemon=True).start()
-
-    def on_type_change(self, val):
-        self.search_type_var.set("mod" if val == "Моды" else "resourcepack")
-        self.search_modrinth()
-
-    def search_modrinth(self):
-        query = self.search_entry.get().strip()
-        project_type = self.search_type_var.get()
-
-        for widget in self.results_scroll.winfo_children():
-            widget.destroy()
-
-        loading = ctk.CTkLabel(self.results_scroll, text="Загрузка данных с Modrinth...")
-        loading.pack(pady=20)
-
-        def task():
-            url = "https://modrinth.com"
-            params = {
-                "query": query,
-                "facets": f'[["project_type:{project_type}"]]',
-                "limit": 15
-            }
-            headers = {"User-Agent": "HeavyVisualsLauncher/1.0"}
-            try:
-                resp = requests.get(url, params=params, headers=headers, timeout=10).json()
-                hits = resp.get("hits", [])
-                self.after(0, lambda: self.render_modrinth_results(hits, project_type))
-            except Exception as e:
-                self.after(0, lambda: loading.configure(text=f"Ошибка сети: {e}"))
-
-        threading.Thread(target=task, daemon=True).start()
-
-    def render_modrinth_results(self, hits, project_type):
-        for widget in self.results_scroll.winfo_children():
-            widget.destroy()
-
-        if not hits:
-            ctk.CTkLabel(self.results_scroll, text="Ничего не найдено.").pack(pady=20)
-            return
-
-        fg, hover = self.accents[self.accent_var.get()]
-
-        for item in hits:
-            card = ctk.CTkFrame(self.results_scroll, corner_radius=10)
-            card.pack(fill="x", pady=6, padx=5)
-
-            info_frame = ctk.CTkFrame(card, fg_color="transparent")
-            info_frame.pack(side="left", fill="both", expand=True, padx=15, pady=10)
-
-            title = ctk.CTkLabel(info_frame, text=item["title"], font=ctk.CTkFont(size=16, weight="bold"), anchor="w")
-            title.pack(fill="x")
-

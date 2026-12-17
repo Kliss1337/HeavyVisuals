@@ -25,7 +25,8 @@ jobs:
 
     - name: Сборка HeavyVisuals.exe
       run: |
-        pyinstaller --noconsole --onefile --collect-all customtkinter --name HeavyVisuals heavy_visuals.py
+      pyinstaller --noconsole --onefile --collect-all customtkinter --name HeavyVisuals *.py
+
 
     - name: Загрузка готового EXE
       uses: actions/upload-artifact@v4

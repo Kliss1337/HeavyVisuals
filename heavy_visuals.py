@@ -1,15 +1,13 @@
 import os
 import threading
 import subprocess
-from io import BytesIO
 import requests
-from PIL import Image
 import customtkinter as ctk
 import minecraft_launcher_lib as mclib
 
-# Базовые настройки окна
 ctk.set_appearance_mode("Dark")
 ctk.set_default_color_theme("blue")
+
 
 class HeavyVisualsLauncher(ctk.CTk):
     def __init__(self):
@@ -19,12 +17,10 @@ class HeavyVisualsLauncher(ctk.CTk):
         self.geometry("950x600")
         self.resizable(False, False)
 
-        # Путь для сохранения файлов игры (в папке пользователя)
         self.mc_dir = os.path.join(os.path.expanduser("~"), ".heavyvisuals")
         os.makedirs(os.path.join(self.mc_dir, "mods"), exist_ok=True)
         os.makedirs(os.path.join(self.mc_dir, "resourcepacks"), exist_ok=True)
 
-        # Переменные состояния
         self.username_var = ctk.StringVar(value="Player")
         self.ram_var = ctk.IntVar(value=4)
         self.version_var = ctk.StringVar(value="1.20.4")
@@ -32,7 +28,6 @@ class HeavyVisualsLauncher(ctk.CTk):
         self.accent_var = ctk.StringVar(value="Фиолетовый")
         self.search_type_var = ctk.StringVar(value="mod")
 
-        # Палитра акцентов
         self.accents = {
             "Фиолетовый": ("#7B2CBF", "#5A189A"),
             "Изумрудный": ("#2D6A4F", "#1B4332"),
@@ -44,17 +39,15 @@ class HeavyVisualsLauncher(ctk.CTk):
         self.load_versions()
 
     def setup_ui(self):
-        # Сетка: боковое меню + основная область
         self.grid_columnconfigure(1, weight=1)
         self.grid_rowconfigure(0, weight=1)
 
-        # --- БОКОВАЯ ПАНЕЛЬ ---
         self.sidebar = ctk.CTkFrame(self, width=220, corner_radius=0)
         self.sidebar.grid(row=0, column=0, sticky="nsew")
         self.sidebar.grid_rowconfigure(5, weight=1)
 
         self.logo_label = ctk.CTkLabel(
-            self.sidebar, text="HeavyVisuals", 
+            self.sidebar, text="HeavyVisuals",
             font=ctk.CTkFont(size=24, weight="bold")
         )
         self.logo_label.grid(row=0, column=0, padx=20, pady=(25, 30))
@@ -66,23 +59,18 @@ class HeavyVisualsLauncher(ctk.CTk):
         self.status_label = ctk.CTkLabel(self.sidebar, text="Готов к запуску", text_color="gray", wraplength=180)
         self.status_label.grid(row=6, column=0, padx=15, pady=20)
 
-        # --- ВКЛАДКА: ИГРАТЬ ---
         self.play_frame = ctk.CTkFrame(self, corner_radius=15)
-        
         ctk.CTkLabel(self.play_frame, text="Добро пожаловать в HeavyVisuals", font=ctk.CTkFont(size=28, weight="bold")).pack(pady=(60, 10))
         ctk.CTkLabel(self.play_frame, text="Выберите версию и нажмите кнопку запуска", text_color="gray").pack(pady=(0, 40))
 
-        # Поле ника
         ctk.CTkLabel(self.play_frame, text="Никнейм игрока:").pack()
         self.nick_entry = ctk.CTkEntry(self.play_frame, textvariable=self.username_var, width=260, height=38, justify="center")
         self.nick_entry.pack(pady=(5, 20))
 
-        # Выбор версии
         ctk.CTkLabel(self.play_frame, text="Версия Minecraft:").pack()
         self.version_menu = ctk.CTkOptionMenu(self.play_frame, variable=self.version_var, values=["Загрузка..."], width=260, height=38)
         self.version_menu.pack(pady=(5, 30))
 
-        # Прогресс-бар и кнопка запуска
         self.progress_bar = ctk.CTkProgressBar(self.play_frame, width=350)
         self.progress_bar.set(0)
         self.progress_bar.pack(pady=10)
@@ -93,13 +81,11 @@ class HeavyVisualsLauncher(ctk.CTk):
         )
         self.launch_btn.pack(pady=20)
 
-        # --- ВКЛАДКА: MODRINTH ---
         self.modrinth_frame = ctk.CTkFrame(self, corner_radius=15)
-        
         top_bar = ctk.CTkFrame(self.modrinth_frame, fg_color="transparent")
         top_bar.pack(fill="x", padx=20, pady=15)
 
-        self.search_entry = ctk.CTkEntry(top_bar, placeholder_text="Поиск на Modrinth (например: Sodium, Complementary)...", width=360, height=36)
+        self.search_entry = ctk.CTkEntry(top_bar, placeholder_text="Поиск на Modrinth (Sodium, Complementary)...", width=360, height=36)
         self.search_entry.pack(side="left", padx=(0, 10))
         self.search_entry.bind("<Return>", lambda e: self.search_modrinth())
 
@@ -113,30 +99,24 @@ class HeavyVisualsLauncher(ctk.CTk):
         self.search_btn = ctk.CTkButton(top_bar, text="Найти", width=90, height=36, command=self.search_modrinth)
         self.search_btn.pack(side="left")
 
-        # Список результатов
         self.results_scroll = ctk.CTkScrollableFrame(self.modrinth_frame, width=660, height=480)
         self.results_scroll.pack(padx=20, pady=(0, 15), fill="both", expand=True)
 
-        # --- ВКЛАДКА: НАСТРОЙКИ ---
         self.settings_frame = ctk.CTkFrame(self, corner_radius=15)
-        
         ctk.CTkLabel(self.settings_frame, text="Настройки HeavyVisuals", font=ctk.CTkFont(size=24, weight="bold")).pack(pady=(30, 20))
 
-        # Тема оформления
         ctk.CTkLabel(self.settings_frame, text="Режим темы (Светлая / Темная):").pack(pady=(10, 5))
         ctk.CTkSegmentedButton(
             self.settings_frame, values=["Dark", "Light"],
             variable=self.theme_var, command=self.change_theme
         ).pack(pady=(0, 20))
 
-        # Акцентный цвет
         ctk.CTkLabel(self.settings_frame, text="Цветовой акцент интерфейса:").pack(pady=(10, 5))
         ctk.CTkOptionMenu(
             self.settings_frame, values=list(self.accents.keys()),
             variable=self.accent_var, command=self.change_accent, width=220
         ).pack(pady=(0, 20))
 
-        # Выделение ОЗУ
         self.ram_label = ctk.CTkLabel(self.settings_frame, text=f"Выделено ОЗУ: {self.ram_var.get()} ГБ")
         self.ram_label.pack(pady=(10, 5))
         ctk.CTkSlider(
@@ -144,16 +124,14 @@ class HeavyVisualsLauncher(ctk.CTk):
             variable=self.ram_var, command=lambda v: self.ram_label.configure(text=f"Выделено ОЗУ: {int(v)} ГБ"), width=260
         ).pack(pady=(0, 20))
 
-        # Кнопка открытия папки игры
         ctk.CTkButton(
             self.settings_frame, text="Открыть папку игры (.heavyvisuals)",
             command=lambda: os.startfile(self.mc_dir) if os.name == 'nt' else subprocess.Popen(['xdg-open', self.mc_dir])
         ).pack(pady=20)
 
-        # Применяем стандартный акцент и открываем главную вкладку
         self.change_accent("Фиолетовый")
         self.select_frame("play")
-        self.search_modrinth() # Сразу загружаем популярное с Modrinth
+        self.search_modrinth()
 
     def create_nav_btn(self, text, row, command):
         btn = ctk.CTkButton(
@@ -205,7 +183,7 @@ class HeavyVisualsLauncher(ctk.CTk):
     def search_modrinth(self):
         query = self.search_entry.get().strip()
         project_type = self.search_type_var.get()
-        
+
         for widget in self.results_scroll.winfo_children():
             widget.destroy()
 
@@ -231,3 +209,21 @@ class HeavyVisualsLauncher(ctk.CTk):
 
     def render_modrinth_results(self, hits, project_type):
         for widget in self.results_scroll.winfo_children():
+            widget.destroy()
+
+        if not hits:
+            ctk.CTkLabel(self.results_scroll, text="Ничего не найдено.").pack(pady=20)
+            return
+
+        fg, hover = self.accents[self.accent_var.get()]
+
+        for item in hits:
+            card = ctk.CTkFrame(self.results_scroll, corner_radius=10)
+            card.pack(fill="x", pady=6, padx=5)
+
+            info_frame = ctk.CTkFrame(card, fg_color="transparent")
+            info_frame.pack(side="left", fill="both", expand=True, padx=15, pady=10)
+
+            title = ctk.CTkLabel(info_frame, text=item["title"], font=ctk.CTkFont(size=16, weight="bold"), anchor="w")
+            title.pack(fill="x")
+

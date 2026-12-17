@@ -7,7 +7,7 @@ on:
 
 jobs:
   build:
-    runs-on: windows-latest
+    runs-on: windows-2022
 
     steps:
       - name: Checkout code
@@ -16,7 +16,7 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: '3.10'
 
       - name: Install dependencies
         run: |
@@ -25,10 +25,10 @@ jobs:
 
       - name: Build EXE
         run: |
-          pyinstaller --noconsole --onefile --collect-all customtkinter --name HeavyVisuals heavy_visuals.py
+          pyinstaller --onedir --collect-all customtkinter --name HeavyVisuals heavy_visuals.py
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
           name: HeavyVisuals-Windows
-          path: dist/HeavyVisuals.exe
+          path: dist/HeavyVisuals/

@@ -10,26 +10,25 @@ jobs:
     runs-on: windows-latest
 
     steps:
-    - name: Скачивание кода
-      uses: actions/checkout@v4
+      - name: Checkout code
+        uses: actions/checkout@v4
 
-    - name: Установка Python на сервер GitHub
-      uses: actions/setup-python@v5
-      with:
-        python-version: '3.12'
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
 
-    - name: Установка библиотек
-      run: |
-        python -m pip install --upgrade pip
-        pip install customtkinter requests minecraft-launcher-lib pyinstaller
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install customtkinter requests minecraft-launcher-lib pyinstaller pillow
 
-    - name: Сборка HeavyVisuals.exe
-      run: |
-      pyinstaller --noconsole --onefile --collect-all customtkinter --name HeavyVisuals *.py
+      - name: Build EXE
+        run: |
+          pyinstaller --noconsole --onefile --collect-all customtkinter --name HeavyVisuals heavy_visuals.py
 
-
-    - name: Загрузка готового EXE
-      uses: actions/upload-artifact@v4
-      with:
-        name: HeavyVisuals-Windows
-        path: dist/HeavyVisuals.exe
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: HeavyVisuals-Windows
+          path: dist/HeavyVisuals.exe
